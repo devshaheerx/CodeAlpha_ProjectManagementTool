@@ -227,6 +227,6 @@ Socket.io needs a server that stays running and keeps live connections open. Ser
 
 ## Author
 
-**Syed Shaheer Ahmed** · [LinkedIn](https://www.linkedin.com/in/syed-shaheer-ahmed-505a64332/) · [GitHub](https://github.com/devshaheerx)
+**Syed Shaheer Ahmed** · [LinkedIn](https://www.linkedin.com/in/syedshaheerahmeddev/) · [GitHub](https://github.com/devshaheerx)
 
 CodeAlpha Full Stack Development Internship (Task 3: Project Management Tool)
