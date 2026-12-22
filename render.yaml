@@ -1,16 +1,19 @@
-# Render Blueprint for the API (WebSockets need a long-running server, so the
-# backend goes on Render; the React client goes on Vercel).
+# Render Blueprint for the API. Socket.io needs a server that stays running,
+# so the backend goes on Render and the React client goes on Vercel.
 services:
   - type: web
-    name: codealpha-pm-api
+    name: orbit-api-shaheer
     runtime: node
+    plan: free
     rootDir: server
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: TRUST_PROXY_HOPS
+        value: "2"
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET

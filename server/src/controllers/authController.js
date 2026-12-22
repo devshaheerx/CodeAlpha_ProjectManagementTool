@@ -1,6 +1,6 @@
 import User from '../models/User.js';
 import { HttpError } from '../utils/httpError.js';
-import { setAuthCookie, clearAuthCookie } from '../utils/token.js';
+import { setAuthCookie, clearAuthCookie, signSocketToken } from '../utils/token.js';
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
@@ -37,6 +37,11 @@ export const login = async (req, res) => {
 export const logout = (req, res) => {
   clearAuthCookie(res);
   res.json({ message: 'Logged out' });
+};
+
+// GET /api/auth/socket-token: a 2-minute token the client uses to open its Socket.io connection
+export const socketToken = (req, res) => {
+  res.json({ token: signSocketToken(req.user._id) });
 };
 
 export const me = (req, res) => {

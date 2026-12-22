@@ -144,17 +144,18 @@ To see real-time updates, open two different browsers (or one normal and one inc
 | Variable | Description |
 |---|---|
 | `PORT` | API port (default 5000) |
-| `NODE_ENV` | `development` or `production` (production enables `Secure; SameSite=None` cookies) |
+| `NODE_ENV` | `development` or `production` (production makes the login cookie HTTPS-only) |
 | `MONGO_URI` | MongoDB connection string |
 | `JWT_SECRET` | Long random string used to sign tokens |
 | `JWT_EXPIRES_IN` | Token lifetime (default `7d`) |
 | `CLIENT_URL` | Frontend URL(s) allowed by CORS and Socket.io, comma-separated |
+| `TRUST_PROXY_HOPS` | Set to `2` on Render, because requests pass through Vercel and Render. Default `1` |
 
-**client/.env** (production only)
+**client/.env** (only when live)
 
 | Variable | Description |
 |---|---|
-| `VITE_API_URL` | Deployed backend URL, e.g. `https://codealpha-pm-api.onrender.com` |
+| `VITE_SOCKET_URL` | The Render backend URL, e.g. `https://orbit-api-shaheer.onrender.com`. Used only for Socket.io |
 
 ## API reference
 
@@ -206,7 +207,7 @@ All routes are under `/api`. Everything except register and login requires authe
 
 ## Real-time events (Socket.io)
 
-The socket authenticates with the same httpOnly JWT cookie as the REST API. Each user joins a personal room (`user:<id>`) for notifications, and the board joins a project room (`project:<id>`) after a membership check. The client sends its socket id in an `x-socket-id` header, so the user who made a change isn't sent a duplicate event.
+Locally, the socket authenticates with the same httpOnly JWT cookie as the REST API. When live, it connects straight to Render, so before each connection the client asks `/api/auth/socket-token` for a 2-minute token and sends that instead. Each user joins a personal room (`user:<id>`) for notifications, and the board joins a project room (`project:<id>`) after a membership check. The client sends its socket id in an `x-socket-id` header, so the user who made a change isn't sent a duplicate event.
 
 | Event | Room | Payload |
 |---|---|---|
@@ -220,21 +221,48 @@ The socket authenticates with the same httpOnly JWT cookie as the REST API. Each
 | `notification:new` | user | populated notification |
 | `project:added` / `project:removed` | user | `{ projectId }` |
 
-## Deployment (optional)
+## Deployment
 
-The project runs fully on your machine as described in **Getting started**. If you want to host it, note that WebSockets need a long-running server, so the **API goes on Render** (or Railway) and the **client on Vercel**. Vercel serverless functions can't hold Socket.io connections.
+Socket.io needs a server that stays running, which Vercel's serverless functions can't provide. So the **API runs on Render** and the **React client on Vercel**.
 
-**Backend on Render**
-1. New → Web Service → connect this repo, root directory `server`, build `npm install`, start `npm start`. A `render.yaml` blueprint is included.
-2. Set `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET`, and `CLIENT_URL=https://your-app.vercel.app`.
-3. In MongoDB Atlas → Network Access, allow `0.0.0.0/0` (Render IPs aren't fixed).
+```
+Browser ──> Vercel (React app)
+   │          └── /api/*  ──rewrite──>  Render (Express API)
+   └── Socket.io (WebSocket) ─────────>  Render
+```
 
-**Frontend on Vercel**
-1. Import the repo, set root directory `client` (framework preset: Vite).
-2. Add `VITE_API_URL=https://your-api.onrender.com`.
-3. `client/vercel.json` already rewrites routes to `index.html` for client-side routing.
+- **REST requests** go to `/api` on the Vercel address, and `client/vercel.json` forwards them to Render. To the browser, the site and API share one address, so the login cookie is first-party (`SameSite=Lax`). It works in every browser, including Safari and private windows, which block cross-site cookies.
+- **Socket.io** connects straight to Render, because Vercel can't forward WebSockets. It logs in with a 2-minute token from `/api/auth/socket-token`.
 
-Because the client and API are on different domains, the auth cookie is sent with `SameSite=None; Secure` in production. Render's free tier sleeps after inactivity, so the first request can take ~30 seconds. Open the API URL once before recording a demo.
+### 1. Backend on Render
+
+1. In MongoDB Atlas, open **Network Access** and allow `0.0.0.0/0`, because Render has no fixed IP address.
+2. On [Render](https://render.com), choose **New → Web Service** and connect this repository.
+3. Set **Name** to `orbit-api-shaheer`, **Root Directory** to `server`, **Build Command** to `npm ci`, **Start Command** to `npm start`, and **Instance Type** to **Free**.
+4. Add these environment variables:
+
+   | Key | Value |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `MONGO_URI` | your MongoDB connection string |
+   | `JWT_SECRET` | a long random string |
+   | `CLIENT_URL` | your Vercel URL, e.g. `https://orbit-shaheer.vercel.app` |
+   | `TRUST_PROXY_HOPS` | `2` |
+
+5. Deploy, then open `https://<your-service>.onrender.com/api/health`. It should show `{"ok":true,...}`.
+
+`render.yaml` describes the same settings as a Render Blueprint.
+
+### 2. Frontend on Vercel
+
+1. If your Render URL isn't `https://orbit-api-shaheer.onrender.com`, change it in `client/vercel.json`.
+2. Import this repository in Vercel. Set **Root Directory** to `client`. The preset should be **Vite**.
+3. Add one environment variable: `VITE_SOCKET_URL` = your Render URL, without a trailing slash.
+4. Deploy. Then make sure `CLIENT_URL` on Render matches the Vercel URL you got.
+
+### Free plan note
+
+Render's free plan puts the API to sleep after 15 minutes without traffic, and waking it takes about a minute. The app retries while it wakes up and shows a "Waking up the server" message. Before a demo, open the site once and wait for it to load.
 
 ## Author
 

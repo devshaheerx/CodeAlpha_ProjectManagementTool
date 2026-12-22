@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { register, login, logout, me, updateMe } from '../controllers/authController.js';
+import { register, login, logout, me, updateMe, socketToken } from '../controllers/authController.js';
 import { protect } from '../middleware/auth.js';
 
 const router = Router();
@@ -17,6 +17,7 @@ router.post('/register', authLimiter, register);
 router.post('/login', authLimiter, login);
 router.post('/logout', logout);
 router.get('/me', protect, me);
+router.get('/socket-token', protect, socketToken);
 router.patch('/me', protect, updateMe);
 
 export default router;

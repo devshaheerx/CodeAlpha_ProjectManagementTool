@@ -27,7 +27,9 @@ const CLIENT_URLS = (process.env.CLIENT_URL || 'http://localhost:5173')
 
 const app = express();
 
-app.set('trust proxy', 1); // needed for secure cookies behind Render/Railway proxies
+// Requests reach the API through Vercel's rewrite and then Render's proxy, so trust both hops.
+// That gives the visitor's real IP to the rate limiter, instead of Vercel's.
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
 app.use(helmet());
 app.use(cors({ origin: CLIENT_URLS, credentials: true }));
 app.use(express.json({ limit: '1mb' }));

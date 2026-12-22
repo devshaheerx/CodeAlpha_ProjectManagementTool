@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import { API_URL, setSocketId } from '../lib/api';
+import { api, SOCKET_URL, setSocketId } from '../lib/api';
 import { useAuth } from './AuthContext';
 
 const SocketContext = createContext(null);
@@ -12,8 +12,18 @@ export function SocketProvider({ children }) {
   useEffect(() => {
     if (!user) return undefined;
 
-    // Same origin in dev (Vite proxy); the API host in production.
-    const s = io(API_URL || undefined, { withCredentials: true });
+    // Same address locally (Vite proxy), straight to Render when live.
+    // Each connection attempt fetches a fresh 2-minute token, because the cookie
+    // isn't sent to Render's domain.
+    const s = io(SOCKET_URL || undefined, {
+      withCredentials: !SOCKET_URL,
+      auth: (cb) => {
+        api
+          .get('/auth/socket-token')
+          .then((res) => cb({ token: res.data.token }))
+          .catch(() => cb({}));
+      },
+    });
     s.on('connect', () => setSocketId(s.id));
     s.on('disconnect', () => setSocketId(null));
     setSocket(s);
