@@ -10,7 +10,7 @@ A collaborative project management tool in the spirit of Trello and Asana, built
 
 Built by **Syed Shaheer Ahmed** for **CodeAlpha — Full Stack Development Internship, Task 3**.
 
-**Demo login** (after running `npm run seed`): `shaheer@demo.com` / `password123`
+**Not deployed yet.** Orbit runs locally only (see [Getting started](#getting-started)). **Demo login** after `npm run seed`: `shaheer@demo.com` / `password123`
 
 ---
 
@@ -148,14 +148,12 @@ To see real-time updates, open two different browsers (or one normal and one inc
 | `MONGO_URI` | MongoDB connection string |
 | `JWT_SECRET` | Long random string used to sign tokens |
 | `JWT_EXPIRES_IN` | Token lifetime (default `7d`) |
-| `CLIENT_URL` | Frontend URL(s) allowed by CORS and Socket.io, comma-separated |
-| `TRUST_PROXY_HOPS` | Set to `2` on Render, because requests pass through Vercel and Render. Default `1` |
+| `CLIENT_URL` | Frontend URL(s) allowed by CORS and Socket.io, comma-separated (locally `http://localhost:5173`) |
+| `TRUST_PROXY_HOPS` | Only needed behind a hosting proxy. Default `1` |
 
-**client/.env** (only when live)
+**client/.env**
 
-| Variable | Description |
-|---|---|
-| `VITE_SOCKET_URL` | The Render backend URL, e.g. `https://orbit-api-shaheer.onrender.com`. Used only for Socket.io |
+Not needed locally. `VITE_SOCKET_URL` is only used if the API is ever hosted on a separate server.
 
 ## API reference
 
@@ -207,7 +205,7 @@ All routes are under `/api`. Everything except register and login requires authe
 
 ## Real-time events (Socket.io)
 
-Locally, the socket authenticates with the same httpOnly JWT cookie as the REST API. When live, it connects straight to Render, so before each connection the client asks `/api/auth/socket-token` for a 2-minute token and sends that instead. Each user joins a personal room (`user:<id>`) for notifications, and the board joins a project room (`project:<id>`) after a membership check. The client sends its socket id in an `x-socket-id` header, so the user who made a change isn't sent a duplicate event.
+The socket authenticates with the same httpOnly JWT cookie as the REST API. Each user joins a personal room (`user:<id>`) for notifications, and the board joins a project room (`project:<id>`) after a membership check. The client sends its socket id in an `x-socket-id` header, so the user who made a change isn't sent a duplicate event.
 
 | Event | Room | Payload |
 |---|---|---|
@@ -223,46 +221,9 @@ Locally, the socket authenticates with the same httpOnly JWT cookie as the REST 
 
 ## Deployment
 
-Socket.io needs a server that stays running, which Vercel's serverless functions can't provide. So the **API runs on Render** and the **React client on Vercel**.
+Orbit is **not deployed**, so there's no live demo. It runs locally by following [Getting started](#getting-started).
 
-```
-Browser ──> Vercel (React app)
-   │          └── /api/*  ──rewrite──>  Render (Express API)
-   └── Socket.io (WebSocket) ─────────>  Render
-```
-
-- **REST requests** go to `/api` on the Vercel address, and `client/vercel.json` forwards them to Render. To the browser, the site and API share one address, so the login cookie is first-party (`SameSite=Lax`). It works in every browser, including Safari and private windows, which block cross-site cookies.
-- **Socket.io** connects straight to Render, because Vercel can't forward WebSockets. It logs in with a 2-minute token from `/api/auth/socket-token`.
-
-### 1. Backend on Render
-
-1. In MongoDB Atlas, open **Network Access** and allow `0.0.0.0/0`, because Render has no fixed IP address.
-2. On [Render](https://render.com), choose **New → Web Service** and connect this repository.
-3. Set **Name** to `orbit-api-shaheer`, **Root Directory** to `server`, **Build Command** to `npm ci`, **Start Command** to `npm start`, and **Instance Type** to **Free**.
-4. Add these environment variables:
-
-   | Key | Value |
-   |---|---|
-   | `NODE_ENV` | `production` |
-   | `MONGO_URI` | your MongoDB connection string |
-   | `JWT_SECRET` | a long random string |
-   | `CLIENT_URL` | your Vercel URL, e.g. `https://orbit-shaheer.vercel.app` |
-   | `TRUST_PROXY_HOPS` | `2` |
-
-5. Deploy, then open `https://<your-service>.onrender.com/api/health`. It should show `{"ok":true,...}`.
-
-`render.yaml` describes the same settings as a Render Blueprint.
-
-### 2. Frontend on Vercel
-
-1. If your Render URL isn't `https://orbit-api-shaheer.onrender.com`, change it in `client/vercel.json`.
-2. Import this repository in Vercel. Set **Root Directory** to `client`. The preset should be **Vite**.
-3. Add one environment variable: `VITE_SOCKET_URL` = your Render URL, without a trailing slash.
-4. Deploy. Then make sure `CLIENT_URL` on Render matches the Vercel URL you got.
-
-### Free plan note
-
-Render's free plan puts the API to sleep after 15 minutes without traffic, and waking it takes about a minute. The app retries while it wakes up and shows a "Waking up the server" message. Before a demo, open the site once and wait for it to load.
+Socket.io needs a server that stays running and keeps live connections open. Serverless platforms like Vercel and Netlify can't do that, so hosting it would need a separate always-on server for the API. That's why it runs locally for now.
 
 ## Author
 
